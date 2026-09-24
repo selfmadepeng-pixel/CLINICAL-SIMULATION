@@ -3,7 +3,7 @@ sub_id = "e5356938"
 name = "clinical-anesthesia-simulation"
 requires = ["nodejs-24"]
 project_type = "web"
-version = "0.0.1"
+version = "0.1.9"
 
 [preview]
 preview_enable = "enabled"
