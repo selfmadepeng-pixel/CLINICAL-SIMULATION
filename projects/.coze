@@ -1,0 +1,24 @@
+[project]
+sub_id = "e5356938"
+name = "clinical-anesthesia-simulation"
+requires = ["nodejs-24"]
+project_type = "web"
+version = "0.0.1"
+
+[preview]
+preview_enable = "enabled"
+
+[dev]
+build = ["bash", "scripts/dev-build.sh"]
+run = ["bash", "scripts/dev-run.sh"]
+
+[deploy]
+build = ["bash", "clinical-anesthesia-coze/scripts/build.sh"]
+run = ["bash", "clinical-anesthesia-coze/scripts/run.sh"]
+
+[deploy.profile]
+kind = "service"
+flavor = "web"
+
+[subprojects]
+path = ["clinical-anesthesia-coze"]
