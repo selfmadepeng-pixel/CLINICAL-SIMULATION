@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
@@ -17,12 +18,22 @@ export function databaseFile() {
 
 function openSqlite() {
   if (sqlite) return sqlite;
-  const file = databaseFile();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  sqlite = new DatabaseSync(file);
-  sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
-  sqlite.exec(bootstrapSql);
-  return sqlite;
+  const candidates = [databaseFile(), path.join(os.tmpdir(), "anesthesia-local-data", "anesthesia.sqlite")];
+  let lastError: unknown;
+  for (const file of candidates) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const conn = new DatabaseSync(file);
+      conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+      conn.exec(bootstrapSql);
+      sqlite = conn;
+      return sqlite;
+    } catch (error) {
+      lastError = error;
+      console.warn(`sqlite_open_failed path=${file}`, error);
+    }
+  }
+  throw lastError;
 }
 
 function execute(query: string, params: unknown[], method: Method) {

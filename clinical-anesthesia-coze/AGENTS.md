@@ -93,5 +93,6 @@ clinical-anesthesia-coze/
 - 非 https 请求会自动去掉 Cookie 的 `Secure` 属性（见 `src/server/api.ts`）
 - **数据库表结构两处同步**：修改 `src/db/schema.ts` 时必须同步 `src/db/bootstrap.ts` 中的建表 SQL（均使用 `IF NOT EXISTS`，已存在的表需要手写 `ALTER TABLE`）
 - 数据目录可用环境变量 `DATA_DIR` 覆盖；删除 `.local-data/` 即可重置全部训练数据（演示账号会自动重建）
+- **数据目录只读回退**：`openSqlite()`（`src/db/index.ts`）按顺序尝试 `DATA_DIR`/`.local-data` 与系统临时目录（`os.tmpdir()/anesthesia-local-data`），首个可写路径生效。部署容器对应用目录只读时曾导致登录 503「登录服务暂时不可用」，靠此回退兜底；临时目录数据随容器重启丢失
 - 部署环境若为无状态容器，重新部署会清空 `.local-data`；如需长期保存，可改为挂载持久目录并设置 `DATA_DIR`
 - `node:sqlite` 在 Node 24 会打印 ExperimentalWarning，属正常现象
