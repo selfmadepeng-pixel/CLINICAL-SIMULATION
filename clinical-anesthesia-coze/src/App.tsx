@@ -44,6 +44,7 @@ import {
   UserCheck,
   Users,
   Wifi,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -765,7 +766,7 @@ function ClassroomMonitor({ data }: { data: TeacherPayload }) {
   const [filter, setFilter] = useState<"attention" | "active" | "completed" | "all">("attention");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const filtered = data.sessions.filter((session) => filter === "all" || (filter === "attention" ? session.requiresAttention : session.status === filter));
-  const selected = data.sessions.find((session) => session.id === selectedId) ?? filtered[0] ?? null;
+  const selected = selectedId ? data.sessions.find((session) => session.id === selectedId) ?? null : null;
   const tabs = [
     { id: "attention" as const, label: "需要关注", count: data.totals.attention, icon: <Siren /> },
     { id: "active" as const, label: "进行中", count: data.totals.active, icon: <Radio /> },
@@ -776,17 +777,23 @@ function ClassroomMonitor({ data }: { data: TeacherPayload }) {
   return <div className="classroom-monitor">
     <section className="monitor-summary-grid"><MetricCell icon={<Radio />} label="进行中" value={String(data.totals.active)} detail="当前状态为 active" /><MetricCell icon={<Pause />} label="已暂停" value={String(data.totals.paused)} detail="等待审核或人工处理" /><MetricCell icon={<Siren />} label="需要关注" value={String(data.totals.attention)} detail="安全、暂停或长时间无更新" tone={data.totals.attention ? "danger" : "default"} /><MetricCell icon={<CheckCircle2 />} label="已完成" value={String(data.totals.completed)} detail="可查看事件与复盘摘要" /><MetricCell icon={<ShieldAlert />} label="安全事件" value={String(data.totals.safetyEvents)} detail="规则明确记录的失败事件" tone={data.totals.safetyEvents ? "danger" : "default"} /><MetricCell icon={<Activity />} label="平均进度" value={data.totals.averageProgress === null ? "—" : `${data.totals.averageProgress}%`} detail={`更新于 ${formatClock(data.generatedAt)}`} /></section>
     <div className="monitor-tabs" role="tablist" aria-label="课堂会话筛选">{tabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={filter === tab.id} className={filter === tab.id ? "active" : ""} onClick={() => { setFilter(tab.id); setSelectedId(null); }}>{tab.icon}<span>{tab.label}</span><b>{tab.count}</b></button>)}</div>
-    <div className="monitor-workspace"><section className="monitor-session-list">{filtered.length ? filtered.map((session) => <button key={session.id} type="button" className={selected?.id === session.id ? "active" : ""} onClick={() => setSelectedId(session.id)}><span className="session-avatar">{session.displayName.slice(0, 1)}</span><div><span><strong>{session.displayName}</strong><StatusBadge status={session.status} /></span><p>{session.currentPhaseTitle} · {session.currentTask}</p><div className="session-progress"><i><b style={{ width: `${session.progressRate}%` }} /></i><small>{session.completed}/{session.total} 阶段 · {session.progressRate}%</small></div></div><aside>{session.safetyFailureCount > 0 && <span className="session-alert"><ShieldAlert />安全 ×{session.safetyFailureCount}</span>}<small>{formatRelativeUpdate(session.updatedAt)}</small></aside></button>) : <EmptyState title="当前筛选下没有会话" description="切换上方标签可查看其他训练状态。" />}</section><SessionInspector session={selected} /></div>
+    <div className="monitor-workspace"><section className="monitor-session-list">{filtered.length ? filtered.map((session) => <button key={session.id} type="button" className={selected?.id === session.id ? "active" : ""} onClick={() => setSelectedId(session.id)}><span className="session-avatar">{session.displayName.slice(0, 1)}</span><div><span><strong>{session.displayName}</strong><StatusBadge status={session.status} /></span><p>{session.currentPhaseTitle} · {session.currentTask}</p><div className="session-progress"><i><b style={{ width: `${session.progressRate}%` }} /></i><small>{session.completed}/{session.total} 阶段 · {session.progressRate}%</small></div></div><aside>{session.safetyFailureCount > 0 && <span className="session-alert"><ShieldAlert />安全 ×{session.safetyFailureCount}</span>}<small>{formatRelativeUpdate(session.updatedAt)}</small></aside></button>) : <EmptyState title="当前筛选下没有会话" description="切换上方标签可查看其他训练状态。" />}</section></div>
+    {selected && <SessionInspector session={selected} onClose={() => setSelectedId(null)} />}
   </div>;
 }
 
-function SessionInspector({ session }: { session: TeacherSession | null }) {
-  if (!session) return <aside className="session-inspector session-inspector-empty"><Eye /><strong>选择一个训练会话</strong><p>可查看当前阶段、最近事件、安全记录和完成后的工程复盘摘要。</p></aside>;
-  return <aside className="session-inspector"><div className="inspector-heading"><div><span>会话详情</span><h2>{session.displayName}</h2><p>{session.title} · {session.caseVersion}</p></div><StatusBadge status={session.status} /></div><dl><div><dt>当前阶段</dt><dd>{session.currentPhaseTitle}</dd></div><div><dt>情境用时</dt><dd>{session.virtualTime} 分钟</dd></div><div><dt>事件序列</dt><dd>{session.eventSeq}</dd></div><div><dt>最近更新</dt><dd>{formatTime(session.updatedAt)}</dd></div></dl>
+function SessionInspector({ session, onClose }: { session: TeacherSession; onClose: () => void }) {
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) { if (event.key === "Escape") onClose(); }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onClose]);
+  return <div className="session-modal-backdrop" role="dialog" aria-modal="true" aria-label="会话详情" onClick={onClose}>
+    <aside className="session-inspector session-modal" onClick={(event) => event.stopPropagation()}><div className="inspector-heading"><div><span>会话详情</span><h2>{session.displayName}</h2><p>{session.title} · {session.caseVersion}</p></div><div className="inspector-heading-tools"><StatusBadge status={session.status} /><button type="button" className="session-modal-close" onClick={onClose} aria-label="关闭"><X /></button></div></div><dl><div><dt>当前阶段</dt><dd>{session.currentPhaseTitle}</dd></div><div><dt>情境用时</dt><dd>{session.virtualTime} 分钟</dd></div><div><dt>事件序列</dt><dd>{session.eventSeq}</dd></div><div><dt>最近更新</dt><dd>{formatTime(session.updatedAt)}</dd></div></dl>
     {(session.safetyFailureCount > 0 || session.coverageIssueCount > 0) && <div className="inspector-warning"><AlertTriangle /><span><strong>需要复盘</strong><small>{session.safetyFailureCount} 个安全事件 · {session.coverageIssueCount} 个覆盖问题</small></span></div>}
     <section><h3>最近事件</h3>{session.recentEvents.length ? <ol className="inspector-events">{session.recentEvents.map((event) => <li key={event.seq}><span>{event.seq}</span><div><strong>{event.actionLabel ?? eventTypeName(event.type)}</strong><p>{event.feedback}</p><small>情境时间 {event.virtualTime} 分钟</small></div></li>)}</ol> : <p className="teacher-empty-line">尚未生成事件。</p>}</section>
     {session.report && <section className="inspector-report"><h3>完成摘要</h3><div><span>规则覆盖度<strong>{session.report.coverage}%</strong></span><span>阶段完成<strong>{session.report.completedPhases}/{session.report.totalPhases}</strong></span><span>安全门禁<strong>{safetyName(session.report.safetyStatus)}</strong></span></div><p>该摘要是工程规则覆盖结果，不等同于医学教师评分。</p></section>}
-  </aside>;
+  </aside></div>;
 }
 
 function LoginScreen({ error, onLogin }: { error: string; onLogin: (username: string, password: string) => Promise<void> }) {
