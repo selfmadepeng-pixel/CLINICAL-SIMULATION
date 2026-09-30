@@ -1119,7 +1119,7 @@ body {
   display: grid;
   min-height: 100vh;
   background-color: #123b5d;
-  background-image: url("/images/anesthesia-editorial-cover.png");
+  background-image: url("/images/anesthesia-login-cover.png");
   background-position: center;
   background-size: cover;
   grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
