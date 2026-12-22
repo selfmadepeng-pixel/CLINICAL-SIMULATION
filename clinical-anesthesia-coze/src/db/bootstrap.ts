@@ -11,31 +11,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username);
 
-CREATE TABLE IF NOT EXISTS sessions (
-  id text PRIMARY KEY NOT NULL,
-  user_id text REFERENCES users(id) ON DELETE cascade,
-  case_id text DEFAULT 'SEPSIS_IE_001' NOT NULL,
-  case_snapshot text,
-  current_question integer DEFAULT 0 NOT NULL,
-  completed integer DEFAULT false NOT NULL,
-  created_at integer NOT NULL,
-  updated_at integer NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_sessions_user_case ON sessions (user_id, case_id, created_at);
-
-CREATE TABLE IF NOT EXISTS case_versions (
-  id text PRIMARY KEY NOT NULL,
-  case_id text NOT NULL,
-  revision integer NOT NULL,
-  definition text NOT NULL,
-  enabled integer DEFAULT true NOT NULL,
-  action text NOT NULL,
-  reviewer_id text NOT NULL REFERENCES users(id),
-  review_note text NOT NULL,
-  created_at integer NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_case_versions_revision ON case_versions (case_id, revision);
-
 CREATE TABLE IF NOT EXISTS auth_sessions (
   id text PRIMARY KEY NOT NULL,
   token_hash text NOT NULL,
@@ -45,20 +20,6 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_sessions_token_hash ON auth_sessions (token_hash);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
-
-CREATE TABLE IF NOT EXISTS answers (
-  id text PRIMARY KEY NOT NULL,
-  session_id text NOT NULL REFERENCES sessions(id) ON DELETE cascade,
-  question_id text NOT NULL,
-  attempt integer NOT NULL,
-  response text NOT NULL,
-  score integer NOT NULL,
-  feedback text NOT NULL,
-  engine text DEFAULT 'teacher-rubric-v1' NOT NULL,
-  created_at integer NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_answers_session_question_attempt ON answers (session_id, question_id, attempt);
-CREATE INDEX IF NOT EXISTS idx_answers_session_created ON answers (session_id, created_at);
 
 CREATE TABLE IF NOT EXISTS simulation_sessions (
   id text PRIMARY KEY NOT NULL,

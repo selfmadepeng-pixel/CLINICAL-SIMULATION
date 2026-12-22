@@ -27,9 +27,16 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
-  const requested = decodeURIComponent((req.url ?? "/").split("?")[0]);
-  let filePath = path.join(DIST_DIR, requested);
-  if (!filePath.startsWith(DIST_DIR) || !path.extname(filePath) || !fs.existsSync(filePath) || filePath.endsWith("server.mjs")) {
+  let requested: string;
+  try {
+    requested = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad Request");
+    return;
+  }
+  let filePath = path.resolve(DIST_DIR, `.${requested}`);
+  if (!filePath.startsWith(DIST_DIR + path.sep) || !path.extname(filePath) || !fs.existsSync(filePath) || filePath.endsWith("server.mjs")) {
     filePath = path.join(DIST_DIR, "index.html");
   }
   const ext = path.extname(filePath);
@@ -39,9 +46,13 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
       res.end("Not Found");
       return;
     }
+    // 只有 vite 产物 /assets/ 带内容哈希可长缓存；public/ 下的图片等同名文件会随部署更新。
+    const cacheControl = ext === ".html" || !requested.startsWith("/assets/")
+      ? "no-cache"
+      : "public, max-age=31536000, immutable";
     res.writeHead(200, {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=31536000",
+      "Cache-Control": cacheControl,
     });
     res.end(data);
   });

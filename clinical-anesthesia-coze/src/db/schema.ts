@@ -1,5 +1,4 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { CaseDefinition } from "@/data/case-library";
 import type { RuntimeState, SimulationCaseDefinition } from "@/lib/simulation-engine";
 
 export const users = sqliteTable("users", {
@@ -12,29 +11,6 @@ export const users = sqliteTable("users", {
   createdAt: integer("created_at").notNull(),
 }, (table) => [uniqueIndex("idx_users_username").on(table.username)]);
 
-export const sessions = sqliteTable("sessions", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
-  caseId: text("case_id").notNull().default("SEPSIS_IE_001"),
-  caseSnapshot: text("case_snapshot", { mode: "json" }).$type<CaseDefinition>(),
-  currentQuestion: integer("current_question").notNull().default(0),
-  completed: integer("completed", { mode: "boolean" }).notNull().default(false),
-  createdAt: integer("created_at").notNull(),
-  updatedAt: integer("updated_at").notNull(),
-}, (table) => [index("idx_sessions_user_case").on(table.userId, table.caseId, table.createdAt)]);
-
-export const caseVersions = sqliteTable("case_versions", {
-  id: text("id").primaryKey(),
-  caseId: text("case_id").notNull(),
-  revision: integer("revision").notNull(),
-  definition: text("definition", { mode: "json" }).$type<CaseDefinition>().notNull(),
-  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-  action: text("action").notNull(),
-  reviewerId: text("reviewer_id").notNull().references(() => users.id),
-  reviewNote: text("review_note").notNull(),
-  createdAt: integer("created_at").notNull(),
-}, (table) => [uniqueIndex("idx_case_versions_revision").on(table.caseId, table.revision)]);
-
 export const authSessions = sqliteTable("auth_sessions", {
   id: text("id").primaryKey(),
   tokenHash: text("token_hash").notNull(),
@@ -44,21 +20,6 @@ export const authSessions = sqliteTable("auth_sessions", {
 }, (table) => [
   uniqueIndex("idx_auth_sessions_token_hash").on(table.tokenHash),
   index("idx_auth_sessions_user").on(table.userId),
-]);
-
-export const answers = sqliteTable("answers", {
-  id: text("id").primaryKey(),
-  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
-  questionId: text("question_id").notNull(),
-  attempt: integer("attempt").notNull(),
-  response: text("response").notNull(),
-  score: integer("score").notNull(),
-  feedback: text("feedback").notNull(),
-  engine: text("engine").notNull().default("teacher-rubric-v1"),
-  createdAt: integer("created_at").notNull(),
-}, (table) => [
-  uniqueIndex("idx_answers_session_question_attempt").on(table.sessionId, table.questionId, table.attempt),
-  index("idx_answers_session_created").on(table.sessionId, table.createdAt),
 ]);
 
 export const simulationSessions = sqliteTable("simulation_sessions", {

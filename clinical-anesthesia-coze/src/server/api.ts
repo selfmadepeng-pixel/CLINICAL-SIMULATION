@@ -1,50 +1,35 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import * as answer from "./routes/answer/route";
 import * as authLogin from "./routes/auth/login/route";
 import * as authLogout from "./routes/auth/logout/route";
 import * as authMe from "./routes/auth/me/route";
-import * as cases from "./routes/cases/route";
 import * as health from "./routes/health/route";
-import * as reset from "./routes/reset/route";
-import * as session from "./routes/session/route";
 import * as simulationAction from "./routes/simulation/action/route";
 import * as simulationCases from "./routes/simulation/cases/route";
 import * as simulationCoach from "./routes/simulation/coach/route";
 import * as simulationReport from "./routes/simulation/report/route";
 import * as simulationSession from "./routes/simulation/session/route";
 import * as simulationTeacher from "./routes/simulation/teacher/route";
-import * as studentAnalytics from "./routes/student/analytics/route";
-import * as teacherCases from "./routes/teacher/cases/route";
-import * as teacherOverview from "./routes/teacher/overview/route";
 
 type Handler = (request: Request) => Promise<Response> | Response;
 type RouteModule = Partial<Record<"GET" | "POST", Handler>>;
 
 const routes: Record<string, RouteModule> = {
-  "/api/answer": answer,
   "/api/auth/login": authLogin,
   "/api/auth/logout": authLogout,
   "/api/auth/me": authMe,
-  "/api/cases": cases,
   "/api/health": health,
-  "/api/reset": reset,
-  "/api/session": session,
   "/api/simulation/action": simulationAction,
   "/api/simulation/cases": simulationCases,
   "/api/simulation/coach": simulationCoach,
   "/api/simulation/report": simulationReport,
   "/api/simulation/session": simulationSession,
   "/api/simulation/teacher": simulationTeacher,
-  "/api/student/analytics": studentAnalytics,
-  "/api/teacher/cases": teacherCases,
-  "/api/teacher/overview": teacherOverview,
 };
 
 // Cookies inside the Coze preview iframe can be dropped by the browser, so every
 // cookie the API sets is mirrored into a response header and accepted back as a request header.
 const HEADER_COOKIES: Record<string, string> = {
   nsmc_auth: "x-auth-token",
-  nsmc_case_session: "x-case-session",
 };
 
 function firstHeader(value: string | string[] | undefined) {
@@ -56,11 +41,32 @@ function isHttps(req: IncomingMessage) {
   return proto === "https" || Boolean((req.socket as { encrypted?: boolean }).encrypted);
 }
 
+// 各接口字段均有 zod 长度上限，64KB 足够容纳合法请求；超限只计数不缓冲，避免内存被大 body 耗尽。
+const MAX_BODY_BYTES = 64 * 1024;
+
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => chunks.push(chunk));
-    req.on("end", () => resolve(Buffer.concat(chunks)));
+    let size = 0;
+    let overflow = false;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        overflow = true;
+        chunks.length = 0;
+        return;
+      }
+      if (!overflow) chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (overflow) {
+        const error = new Error("请求内容过大。") as Error & { code?: string };
+        error.code = "BODY_TOO_LARGE";
+        reject(error);
+        return;
+      }
+      resolve(Buffer.concat(chunks));
+    });
     req.on("error", reject);
   });
 }
@@ -122,6 +128,17 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
     res.end(JSON.stringify({ error: "请求方法不支持。" }));
     return;
   }
-  const response = await handler(await toWebRequest(req, https));
+  let request: Request;
+  try {
+    request = await toWebRequest(req, https);
+  } catch (error) {
+    if ((error as { code?: string }).code === "BODY_TOO_LARGE") {
+      res.writeHead(413, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "请求内容过大。" }));
+      return;
+    }
+    throw error;
+  }
+  const response = await handler(request);
   await sendWebResponse(res, response, https);
 }

@@ -1,5 +1,5 @@
 // Mirrors src/server/api.ts HEADER_COOKIES: keeps login working when the preview iframe blocks cookies.
-const TOKEN_HEADERS = ["x-auth-token", "x-case-session"] as const;
+const TOKEN_HEADERS = ["x-auth-token"] as const;
 const storageKey = (header: string) => `anesthesia:${header}`;
 
 function storage(): Storage | null {

@@ -5,7 +5,6 @@ export async function POST(request: Request) {
     await revokeAuthSession(request);
     const headers = new Headers({ "Content-Type": "application/json; charset=utf-8" });
     clearAuthCookie(headers);
-    headers.append("Set-Cookie", "nsmc_case_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
   } catch (error) {
     console.error("logout_failed", error);
